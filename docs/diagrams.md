@@ -37,3 +37,15 @@ The data stored by the system, in two parts.
 The path of a transaction from the customer to the analyst's decision and back into retraining.
 
 ![System flow diagram](diagrams/system-flow/system-flow.png)
+
+## Component diagram
+
+The software components, the interfaces between them and the files they depend on.
+
+![Component diagram](diagrams/component/component-diagram.png)
+
+## Deployment diagram
+
+Where each part runs: the developer workstation, GitHub, the static host, the backend host and the user's browser.
+
+![Deployment diagram](diagrams/deployment/deployment-diagram.png)
