@@ -16,7 +16,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
-        "https://finguard-1431.vercel.app",
+        "https://fin-guard-three.vercel.app/",
     ],
     allow_methods=["*"],
     allow_headers=["*"],
