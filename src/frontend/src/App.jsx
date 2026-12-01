@@ -43,6 +43,12 @@ export default function App() {
     setNotice(null);
     setSession({ role: d.role, name: d.name });
   };
+  const register = async (username, name, password) => {
+    const d = await api.register(username, name, password);
+    setToken(d.token);
+    setNotice(null);
+    setSession({ role: d.role, name: d.name });
+  };
   const decide = async (c, label) => {
     try { await api.decide(role, c.id, label); await refresh(role); }
     catch (e) { setError(e.message); }
@@ -54,7 +60,7 @@ export default function App() {
     <>
       <Nav session={role} go={setView} onSignOut={signOut} />
       {session ? <Console key={role} role={role} name={session.name} data={data} error={error} onDecide={decide} onRefresh={() => refresh(role)} />
-        : view === "login" ? <Login onLogin={login} notice={notice} />
+        : view === "login" ? <Login onLogin={login} onRegister={register} notice={notice} />
         : <><Hero go={setView} /><Pipeline /><RiskScale /><Footer /></>}
     </>
   );

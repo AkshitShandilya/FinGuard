@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import secrets
 import time
 from collections import defaultdict
@@ -18,6 +19,9 @@ DEMO_PASSWORD = os.environ.get("FINGUARD_DEMO_PASSWORD", "finguard-demo")
 TOKEN_HOURS, ITERATIONS = 8, 200_000
 MAX_FAILS, WINDOW = 5, 60  # 5 wrong passwords per username per minute
 FAILS: dict[str, list[float]] = defaultdict(list)
+REGS: dict[str, list[float]] = defaultdict(list)
+REG_MAX, REG_WINDOW = 10, 3600  # 10 sign-ups per hour per address
+USERNAME = re.compile(r"^[a-z0-9._]{3,32}$")
 
 if SECRET == "dev-only-change-me":
     logging.warning("FINGUARD_SECRET is not set. Using an insecure development key. Set it before deploying.")
@@ -70,3 +74,22 @@ def require(*roles: str):
             raise HTTPException(403, "This role is not allowed to do that")
         return user
     return dep
+
+
+def check_register_rate(source: str) -> None:
+    now = time.time()
+    REGS[source] = [t for t in REGS[source] if now - t < REG_WINDOW]
+    if len(REGS[source]) >= REG_MAX:
+        raise HTTPException(429, "Too many sign-ups from this address. Try again later.")
+    REGS[source].append(now)
+
+
+def validate_new_user(username: str, name: str, password: str):
+    username, name = username.strip().lower(), " ".join(name.split())
+    if not USERNAME.match(username):
+        raise HTTPException(422, "Username must be 3 to 32 characters: lowercase letters, digits, dots or underscores.")
+    if not 2 <= len(name) <= 60:
+        raise HTTPException(422, "Name must be 2 to 60 characters.")
+    if not 8 <= len(password) <= 128:
+        raise HTTPException(422, "Password must be 8 to 128 characters.")
+    return username, name

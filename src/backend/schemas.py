@@ -40,3 +40,9 @@ class DecisionRequest(BaseModel):
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+
+class RegisterRequest(BaseModel):
+    username: str
+    name: str
+    password: str

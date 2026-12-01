@@ -1,5 +1,6 @@
+import sqlite3
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 import auth
@@ -7,7 +8,7 @@ import db
 import simulate
 from detection import ml, retrain
 from detection.aggregator import aggregate
-from schemas import DecisionRequest, LoginRequest, ScoreRequest, ScoreResponse
+from schemas import DecisionRequest, LoginRequest, RegisterRequest, ScoreRequest, ScoreResponse
 
 app = FastAPI(title="FinGuard AI")
 
@@ -43,6 +44,25 @@ def login(body: LoginRequest):
     }
 
 
+@app.post("/auth/register", status_code=201)
+def register(body: RegisterRequest, request: Request):
+    """Self sign-up. The role is always customer and is never read from the request."""
+    auth.check_register_rate(request.client.host if request.client else "unknown")
+    username, name = auth.validate_new_user(body.username, body.name, body.password)
+    salt, digest = auth.hash_password(body.password)
+
+    try:
+        db.add_user(username, name, "customer", salt, digest)
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "That username is already taken.")
+
+    return {
+        "token": auth.make_token(db.get_user(username)),
+        "role": "customer",
+        "name": name,
+    }
+
+
 @app.get("/auth/me")
 def me(user: dict = Depends(auth.current_user)):
     return {
@@ -75,7 +95,7 @@ def cases(status: str = "open", user: dict = Depends(auth.require(*STAFF))):
 
 @app.get("/my-cases")
 def my_cases(user: dict = Depends(auth.require("customer"))):
-    return db.list_for_owner(user["name"])
+    return db.list_for_owner(user["username"])
 
 
 @app.post("/decision")
@@ -131,7 +151,7 @@ def _flags(req):
 def pay(req: ScoreRequest, customer: dict = Depends(auth.require("customer"))):
     """A customer payment: score it, store it, and open a case if it is High or Critical.
     The stored record gets its label later, from the analyst's decision."""
-    user = customer["name"]
+    owner, name = customer["username"], customer["name"]
     r = aggregate(req)
     case_id = None
 
@@ -145,8 +165,8 @@ def pay(req: ScoreRequest, customer: dict = Depends(auth.require("customer"))):
         db.add_case(
             dict(
                 id=case_id,
-                owner=user,
-                customer=user,
+                owner=owner,
+                customer=name,
                 amount=req.amount,
                 score=r["score"],
                 prob=r["probability"],
@@ -157,7 +177,7 @@ def pay(req: ScoreRequest, customer: dict = Depends(auth.require("customer"))):
             )
         )
 
-    db.add_transaction(user, req.model_dump(), r["score"], r["tier"], case_id)
+    db.add_transaction(owner, req.model_dump(), r["score"], r["tier"], case_id)
 
     status = {
         "Low": "approved",

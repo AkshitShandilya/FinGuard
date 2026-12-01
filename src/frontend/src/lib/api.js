@@ -31,6 +31,7 @@ const post = (path, body) => call(path, { method: "POST", body: body === undefin
 
 export const api = {
   login: (username, password) => post("/auth/login", { username, password }),
+  register: (username, name, password) => post("/auth/register", { username, name, password }),
   me: () => call("/auth/me"),
   meta: () => call("/meta"),
   cases: () => call("/cases"),

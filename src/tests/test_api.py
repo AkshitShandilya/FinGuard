@@ -30,7 +30,7 @@ def test_decision_lands_in_audit_log(client, as_):
 
 def test_customer_sees_only_own_cases(client, as_):
     r = client.get("/my-cases", headers=as_("customer"))
-    assert r.status_code == 200 and {c["owner"] for c in r.json()} == {"R. Mehta"}
+    assert r.status_code == 200 and {c["owner"] for c in r.json()} == {"r.mehta"}
     assert client.get("/my-cases", headers=as_("analyst")).status_code == 403
 
 

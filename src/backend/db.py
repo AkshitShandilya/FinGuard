@@ -6,10 +6,10 @@ from pathlib import Path
 DB = Path(__file__).parent / "finguard.db"
 
 SEED = [
-    ("FG-10432", "R. Mehta", "R. Mehta", 85000, 87, 91, "critical", "₹5,000 – ₹10,000", ["New device", "Unusual location", "4 txns / 10 min", "High-value purchase"], [["Amount", 32], ["New device", 21], ["Location", 18], ["Velocity", 12], ["History", 4]]),
-    ("FG-10431", "S. Kaur", "S. Kaur", 61200, 74, 68, "high", "₹8,000 – ₹15,000", ["Unusual location", "Odd hour"], [["Location", 24], ["Time of day", 19], ["Amount", 14], ["History", 6]]),
-    ("FG-10429", "R. Mehta", "R. Mehta", 22500, 48, 39, "medium", "₹3,000 – ₹9,000", ["Above typical spend", "New merchant"], [["Amount", 17], ["Merchant", 13], ["History", 5]]),
-    ("FG-10428", "D. Verma", "D. Verma", 99999, 93, 95, "critical", "₹10,000 – ₹40,000", ["VPN detected", "New device", "Account age < 7 days"], [["VPN", 28], ["Account age", 24], ["Amount", 20], ["New device", 11]]),
+    ("FG-10432", "r.mehta", "R. Mehta", 85000, 87, 91, "critical", "₹5,000 – ₹10,000", ["New device", "Unusual location", "4 txns / 10 min", "High-value purchase"], [["Amount", 32], ["New device", 21], ["Location", 18], ["Velocity", 12], ["History", 4]]),
+    ("FG-10431", "s.kaur", "S. Kaur", 61200, 74, 68, "high", "₹8,000 – ₹15,000", ["Unusual location", "Odd hour"], [["Location", 24], ["Time of day", 19], ["Amount", 14], ["History", 6]]),
+    ("FG-10429", "r.mehta", "R. Mehta", 22500, 48, 39, "medium", "₹3,000 – ₹9,000", ["Above typical spend", "New merchant"], [["Amount", 17], ["Merchant", 13], ["History", 5]]),
+    ("FG-10428", "d.verma", "D. Verma", 99999, 93, 95, "critical", "₹10,000 – ₹40,000", ["VPN detected", "New device", "Account age < 7 days"], [["VPN", 28], ["Account age", 24], ["Amount", 20], ["New device", 11]]),
 ]
 
 DEMO_USERS = [("r.mehta", "R. Mehta", "customer"), ("analyst", "Neha Kapoor", "analyst"),
@@ -46,6 +46,10 @@ def init():
             for r in SEED:
                 c.execute("INSERT INTO cases VALUES(?,?,?,?,?,?,?,?,?,?,'open')",
                           (*r[:8], json.dumps(r[8]), json.dumps(r[9])))
+        # Older databases stored the display name as the owner. Cases belong to a username now.
+        for old, new in (("R. Mehta", "r.mehta"), ("S. Kaur", "s.kaur"), ("D. Verma", "d.verma")):
+            for table in ("cases", "transactions"):
+                c.execute(f"UPDATE {table} SET owner=? WHERE owner=?", (new, old))
 
 
 def _case(r):
@@ -138,3 +142,8 @@ def get_user(username):
     with conn() as c:
         row = c.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
     return dict(row) if row else None
+
+
+def add_user(username, name, role, salt, pw_hash):
+    with conn() as c:  # raises sqlite3.IntegrityError if the username exists
+        c.execute("INSERT INTO users VALUES(?,?,?,?,?)", (username, name, role, salt, pw_hash))

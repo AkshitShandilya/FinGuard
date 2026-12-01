@@ -17,6 +17,7 @@ def fresh_db(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB", tmp_path / "t.db")
     db.init()
     auth.FAILS.clear()
+    auth.REGS.clear()
 
 
 @pytest.fixture
